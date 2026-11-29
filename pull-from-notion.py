@@ -40,7 +40,6 @@ COMPANY_URLS = {
     "gloco": "https://gloco.ai/",
     "gloco.ai": "https://gloco.ai/",
     "deliverend": "https://deliverend.com/",
-    "foto": "https://foto.divy.am/",
     "aggressively organic": AO_WAYBACK,
     "ao": AO_WAYBACK,
 }
@@ -189,8 +188,6 @@ def company_url(name: str, fallback: str = "") -> str:
         return COMPANY_URLS["care.com"]
     if "deliverend" in key:
         return COMPANY_URLS["deliverend"]
-    if "foto" in key:
-        return COMPANY_URLS["foto"]
     return rewrite_href(fallback) if fallback else ""
 
 
@@ -443,9 +440,9 @@ def extract_work_row(page: dict, existing_by_key: dict) -> dict:
     # Prefer a value that looks like a company if both exist.
     title_key = name_key(title)
     company_key = name_key(str(company_prop or ""))
-    if company_key in COMPANY_URLS or company_key in ("gloco", "ao", "care.com", "deliverend", "foto"):
+    if company_key in COMPANY_URLS or company_key in ("gloco", "ao", "care.com", "deliverend"):
         name = str(company_prop).strip()
-    elif title_key in COMPANY_URLS or title_key in ("gloco", "ao", "care.com", "deliverend", "foto"):
+    elif title_key in COMPANY_URLS or title_key in ("gloco", "ao", "care.com", "deliverend"):
         name = title.strip()
 
     notion_title = prop_plain(
@@ -535,13 +532,29 @@ def work_sort_key(job: dict) -> str:
     return "0000-00-00"
 
 
+def is_retired_foto(row: dict) -> bool:
+    """Foto is retired from divy.am; skip it even if still published in Notion."""
+    name = (row.get("name") or "").strip().lower()
+    title = (row.get("notion_title") or "").strip().lower()
+    url = (row.get("url") or "").strip().lower()
+    notion_url = (row.get("notion_url") or "").strip().lower()
+    if name == "foto" or title == "foto":
+        return True
+    if "foto.divy.am" in url:
+        return True
+    # Seeded Notion page for the retired foto project.
+    if "3d1635ae428881b4a488ccc74d6c5f38" in notion_url:
+        return True
+    return False
+
+
 def pull_work(existing: dict) -> list[dict]:
     existing_by_key = {name_key(job.get("name") or ""): job for job in existing.get("work") or []}
     pages = query_database(WORK_DB_ID)
     rows = []
     for page in pages:
         row = extract_work_row(page, existing_by_key)
-        if row.get("name"):
+        if row.get("name") and not is_retired_foto(row):
             rows.append(row)
     rows.sort(key=work_sort_key, reverse=True)
     return rows
@@ -554,7 +567,7 @@ def pull_projects(existing: dict) -> list[dict]:
     rows = []
     for page in pages:
         row = extract_work_row(page, existing_by_key)
-        if row.get("name"):
+        if row.get("name") and not is_retired_foto(row):
             rows.append(row)
     rows.sort(key=work_sort_key, reverse=True)
     return rows
