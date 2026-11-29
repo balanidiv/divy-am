@@ -276,35 +276,7 @@
       "notes": "Company link is the verified Wayback URL (not in the Notion body). WISH-TV press link kept from the existing verified set; Notion had Fast Company, Forbes, IndyStar, Food+City."
     }
   ],
-  "projects": [
-    {
-      "name": "foto",
-      "url": "https://foto.divy.am/",
-      "notion_url": "https://app.notion.com/p/3d1635ae428881b4a488ccc74d6c5f38",
-      "notion_title": "foto",
-      "display_role": "Your zip, as a picture.",
-      "outcome": "Shipped utility — zip in, neighborhood SVG out",
-      "dates": "Sep 2026–present",
-      "date_start": "2026-09-03",
-      "date_end": null,
-      "location": "",
-      "roles": [],
-      "body": [
-        {
-          "type": "p",
-          "html": "Your zip, as a picture."
-        },
-        {
-          "type": "p",
-          "html": "Shipped utility: zip in → a recognizable neighborhood SVG out, copy the code. Not a company. Not a map."
-        },
-        {
-          "type": "p",
-          "html": "Live: <a href=\"https://foto.divy.am/\" target=\"_blank\" rel=\"noopener noreferrer\">https://foto.divy.am</a>"
-        }
-      ]
-    }
-  ],
+  "projects": [],
   "posts_published": [],
   "posts_excluded": [
     {

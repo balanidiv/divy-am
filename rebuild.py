@@ -36,8 +36,8 @@ INTRO_RE = re.compile(
     r'(<div class="space-y-3">)(.*?)(</div>)',
     re.S,
 )
-PROJECTS_RE = re.compile(
-    r'(<ul class="flex flex-col gap-1 list-none p-0 m-0 projects-list">)(.*?)(</ul>)',
+PROJECTS_SECTION_RE = re.compile(
+    r'\n\s*<section class="(?:space-y-4|section-stack)" id="projects"[^>]*>.*?</section>',
     re.S,
 )
 WORK_RE = re.compile(
@@ -102,31 +102,6 @@ def render_work(jobs: list) -> str:
     return "\n" + "\n".join(lis) + "\n        "
 
 
-def render_projects(projects: list) -> str:
-    lis = []
-    for proj in projects:
-        body = render_body(proj["body"])
-        lis.append(
-            "          <li>\n"
-            "            <details>\n"
-            "              <summary>\n"
-            '                <span class="caret" aria-hidden="true"></span>\n'
-            '                <span class="work-main">\n'
-            f'                  <span class="work-title"><a href="{proj["url"]}" '
-            f'target="_blank" rel="noopener noreferrer">{proj["name"]}</a> '
-            f'<span class="work-role">{proj["display_role"]}</span></span>\n'
-            f'                  <span class="work-outcome">{proj["outcome"]}</span>\n'
-            "                </span>\n"
-            f'                <span class="work-meta">{proj["dates"]}</span>\n'
-            "              </summary>\n"
-            f'              <div class="work-body">\n{body}\n'
-            "              </div>\n"
-            "            </details>\n"
-            "          </li>"
-        )
-    return "\n" + "\n".join(lis) + "\n        "
-
-
 def render_intro(paragraphs: list) -> str:
     ps = []
     for para in paragraphs:
@@ -134,11 +109,18 @@ def render_intro(paragraphs: list) -> str:
     return "\n" + "\n".join(ps) + "\n        "
 
 
+def is_retired_foto(proj: dict) -> bool:
+    name = (proj.get("name") or "").strip().lower()
+    url = (proj.get("url") or "").strip().lower()
+    return name == "foto" or "foto.divy.am" in url
+
+
 def render_projects(projects: list) -> str:
-    if not projects:
+    visible = [proj for proj in projects if not is_retired_foto(proj)]
+    if not visible:
         return ""
     lis = []
-    for proj in projects:
+    for proj in visible:
         name = proj["name"]
         url = proj["url"]
         subtitle = proj.get("display_role") or ""
@@ -149,6 +131,21 @@ def render_projects(projects: list) -> str:
             f'          </li>'
         )
     return "\n" + "\n".join(lis) + "\n        "
+
+
+def render_projects_section(projects: list) -> str:
+    inner = render_projects(projects)
+    if not inner:
+        return ""
+    return (
+        '\n\n      <section class="section-stack" id="projects" '
+        'aria-labelledby="projects-heading">\n'
+        '        <h2 id="projects-heading">Projects</h2>\n'
+        '        <ul class="flex flex-col gap-1 list-none p-0 m-0 projects-list">'
+        f"{inner}"
+        "        </ul>\n"
+        "      </section>"
+    )
 
 
 def render_education(rows: list) -> str:
@@ -233,17 +230,19 @@ def main() -> int:
     logo_html = logo.group(0)
 
     html = sub_one(INTRO_RE, html, render_intro(data["intro"]), "intro")
-    
-    projects = data.get("projects") or []
-    if projects and PROJECTS_RE.search(html):
-        html = sub_one(PROJECTS_RE, html, render_projects(projects), "projects")
-    
+
     work = sorted(data.get("work") or [], key=lambda job: (
         (job.get("date_start") or "").strip()
         or (job.get("date_end") or "").strip()
         or ("9999-12-31" if "present" in (job.get("dates") or "").lower() or "now" in (job.get("dates") or "").lower() else "0000-00-00")
     ), reverse=True)
     html = sub_one(WORK_RE, html, render_work(work), "work")
+    html = PROJECTS_SECTION_RE.sub("", html)
+    projects_html = render_projects_section(data.get("projects") or [])
+    if projects_html:
+        html, n = WORK_SECTION_RE.subn(lambda m: m.group(1) + projects_html, html, count=1)
+        if n != 1:
+            raise SystemExit("failed to insert projects section")
     html = sub_one(EDU_RE, html, render_education(data["education"]), "education")
 
     html = WRITING_RE.sub("", html)
@@ -290,6 +289,8 @@ def main() -> int:
         raise SystemExit("Drive resume href missing after rebuild")
     if "<title>Div Balani</title>" not in html:
         raise SystemExit("title must stay Div Balani")
+    if "foto.divy.am" in html.lower():
+        raise SystemExit("retired foto.divy.am must not appear on the site")
 
     HTML.write_text(html, encoding="utf-8")
     print(f"wrote {HTML} from {DATA}")
