@@ -77,18 +77,28 @@ def render_body(blocks: list) -> str:
     return "\n".join(parts)
 
 
+def render_work_title(job: dict) -> str:
+    name = job["name"]
+    url = (job.get("url") or "").strip()
+    if url:
+        return (
+            f'<a href="{url}" target="_blank" rel="noopener noreferrer">{name}</a>'
+        )
+    return name
+
+
 def render_work(jobs: list) -> str:
     lis = []
     for job in jobs:
         body = render_body(job["body"])
+        title = render_work_title(job)
         lis.append(
             "          <li>\n"
             "            <details>\n"
             "              <summary>\n"
             '                <span class="caret" aria-hidden="true"></span>\n'
             '                <span class="work-main">\n'
-            f'                  <span class="work-title"><a href="{job["url"]}" '
-            f'target="_blank" rel="noopener noreferrer">{job["name"]}</a> '
+            f'                  <span class="work-title">{title} '
             f'<span class="work-role">{job["display_role"]}</span></span>\n'
             f'                  <span class="work-outcome">{job["outcome"]}</span>\n'
             "                </span>\n"
@@ -122,11 +132,16 @@ def render_projects(projects: list) -> str:
     lis = []
     for proj in visible:
         name = proj["name"]
-        url = proj["url"]
+        url = (proj.get("url") or "").strip()
         subtitle = proj.get("display_role") or ""
+        label = f"<strong>{name}</strong>"
+        if url:
+            label = (
+                f'<a href="{url}" target="_blank" rel="noopener noreferrer">{label}</a>'
+            )
         lis.append(
             f'          <li>\n'
-            f'            <a href="{url}" target="_blank" rel="noopener noreferrer"><strong>{name}</strong></a> '
+            f'            {label} '
             f'<span class="project-subtitle">{subtitle}</span>\n'
             f'          </li>'
         )
