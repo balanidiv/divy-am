@@ -31,7 +31,7 @@ PROJECTS_DB_ID = "b1410e89913e4f67a1971f82798f1542"
 POSTS_DB_ID = "584f9cce43ae4bfb97eaae5a852a6da3"
 
 AO_WAYBACK = (
-    "https://web.archive.org/web/20180808010554/http://aggressivelyorganic.com/"
+    "https://www.fastcompany.com/40588394/these-low-tech-indoor-gardens-bring-vegetables-to-your-kitchen"
 )
 
 COMPANY_URLS = {
