@@ -2,8 +2,9 @@
 """Pull Homepage / Work / Posts from Notion into site-data.json.
 
 Stdlib only. Requires NOTION_TOKEN. Overlays an existing site-data.json so
-curated display_role / outcome / dates / url / location / roles survive when
-Notion fields are thin. Does not invent metrics.
+curated display_role / outcome / dates / location / roles survive when
+Notion fields are thin. Company links come from each Work row's Website
+property; an empty Website means no link. Does not invent metrics or URLs.
 """
 
 from __future__ import annotations
@@ -29,20 +30,6 @@ WORK_PAGE_ID = "28b635ae428880ae9a82f68e329d9704"
 WORK_DB_ID = "28b635ae42888082ab01c925be084c98"
 PROJECTS_DB_ID = "b1410e89913e4f67a1971f82798f1542"
 POSTS_DB_ID = "584f9cce43ae4bfb97eaae5a852a6da3"
-
-AO_WAYBACK = (
-    "https://www.fastcompany.com/40588394/these-low-tech-indoor-gardens-bring-vegetables-to-your-kitchen"
-)
-
-COMPANY_URLS = {
-    "care.com": "https://care.com/",
-    "care": "https://care.com/",
-    "gloco": "https://gloco.ai/",
-    "gloco.ai": "https://gloco.ai/",
-    "deliverend": "https://deliverend.com/",
-    "aggressively organic": AO_WAYBACK,
-    "ao": AO_WAYBACK,
-}
 
 DEFAULT_TOOLS = [
     "Figma",
@@ -91,7 +78,6 @@ SOURCES = {
 }
 
 PLACEHOLDER_RE = re.compile(r"\bXXX\b|\bXX\s+million\b", re.I)
-AO_LIVE_RE = re.compile(r"https?://(?:www\.)?aggressivelyorganic\.com/?", re.I)
 YEAR_RANGE_RE = r"(\d{4}\s*[–—-]\s*(?:\d{4}|[Pp]resent|[Nn]ow))"
 
 
@@ -167,30 +153,6 @@ def plain_text(rich: list | None) -> str:
     return "".join(span.get("plain_text") or "" for span in (rich or []))
 
 
-def rewrite_href(href: str) -> str:
-    if not href:
-        return href
-    if AO_LIVE_RE.match(href):
-        return AO_WAYBACK
-    return href
-
-
-def company_url(name: str, fallback: str = "") -> str:
-    key = re.sub(r"\s+", " ", (name or "").strip().lower())
-    key = key.replace("’", "'")
-    if key in COMPANY_URLS:
-        return COMPANY_URLS[key]
-    if "aggressively organic" in key or key == "ao":
-        return AO_WAYBACK
-    if "gloco" in key:
-        return COMPANY_URLS["gloco"]
-    if "care" in key:
-        return COMPANY_URLS["care.com"]
-    if "deliverend" in key:
-        return COMPANY_URLS["deliverend"]
-    return rewrite_href(fallback) if fallback else ""
-
-
 def rich_to_html(rich: list | None) -> str:
     parts: list[str] = []
     for span in rich or []:
@@ -199,7 +161,6 @@ def rich_to_html(rich: list | None) -> str:
         if not href:
             href = ((span.get("text") or {}).get("link") or {}).get("url")
         if href:
-            href = rewrite_href(href)
             text = (
                 f'<a href="{escape(href, quote=True)}" '
                 f'target="_blank" rel="noopener noreferrer">{text}</a>'
@@ -437,13 +398,6 @@ def extract_work_row(page: dict, existing_by_key: dict) -> dict:
     if isinstance(company_prop, list):
         company_prop = " ".join(str(x) for x in company_prop)
     name = (company_prop or title or "").strip()
-    # Prefer a value that looks like a company if both exist.
-    title_key = name_key(title)
-    company_key = name_key(str(company_prop or ""))
-    if company_key in COMPANY_URLS or company_key in ("gloco", "ao", "care.com", "deliverend"):
-        name = str(company_prop).strip()
-    elif title_key in COMPANY_URLS or title_key in ("gloco", "ao", "care.com", "deliverend"):
-        name = title.strip()
 
     notion_title = prop_plain(
         prop_by_names(props, ["Role", "Title", "Position", "Job", "notion_title"])
@@ -473,11 +427,12 @@ def extract_work_row(page: dict, existing_by_key: dict) -> dict:
     elif not isinstance(roles, list):
         roles = []
 
-    url_prop = prop_plain(prop_by_names(props, ["URL", "Url", "Website", "Link", "Company URL"]))
+    # Company href comes only from the Work row's Website (or URL/Link) field.
+    # Empty means the name is shown with no link — do not invent a URL.
+    url_prop = prop_plain(prop_by_names(props, ["Website", "URL", "Url", "Link", "Company URL"]))
     if isinstance(url_prop, list):
         url_prop = url_prop[0] if url_prop else ""
-    url_prop = rewrite_href((url_prop or "").strip())
-    url = company_url(name, url_prop)
+    url = (url_prop or "").strip()
 
     date_prop = prop_plain(prop_by_names(props, ["Date", "Dates", "Time"]))
     dates, date_start, date_end = format_dates(date_prop if isinstance(date_prop, dict) else None)
@@ -501,7 +456,7 @@ def extract_work_row(page: dict, existing_by_key: dict) -> dict:
 
     prev = existing_by_key.get(name_key(name))
     if prev:
-        for field in ("display_role", "outcome", "dates", "url", "location", "roles"):
+        for field in ("display_role", "outcome", "dates", "location", "roles"):
             if empty(row.get(field)) and not empty(prev.get(field)):
                 row[field] = prev[field]
         for field in ("date_start", "date_end", "notes"):
@@ -509,12 +464,6 @@ def extract_work_row(page: dict, existing_by_key: dict) -> dict:
                 row[field] = prev[field]
         if empty(row.get("name")) and prev.get("name"):
             row["name"] = prev["name"]
-        if not row.get("url"):
-            row["url"] = company_url(prev.get("name") or name, prev.get("url") or "")
-        # Always enforce AO Wayback / mapped company hrefs.
-        forced = company_url(row.get("name") or name, row.get("url") or "")
-        if forced:
-            row["url"] = forced
     return row
 
 
